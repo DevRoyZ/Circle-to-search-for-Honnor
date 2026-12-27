@@ -13,7 +13,7 @@ public class BarService extends Service {
  int offsetPx(){return Math.max(0,Math.round(setting("offset",12)*getResources().getDisplayMetrics().density));}
  int bottomPad(){return Math.min(padY(),offsetPx());}
  void cancelTap(){h.removeCallbacks(expireTap);pendingTap=0;secondTap=false;}
- void tap(){if("none".equals(Config.s(this,"double","circle"))){cancelTap();return;}if(secondTap){cancelTap();fire("double");}else{pendingTap=SystemClock.uptimeMillis();firstX=x;firstY=y;h.removeCallbacks(expireTap);h.postDelayed(expireTap,Config.n(this,"double_ms",300));}}
+ void tap(){if("none".equals(Config.s(this,"double","selector"))){cancelTap();return;}if(secondTap){cancelTap();fire("double");}else{pendingTap=SystemClock.uptimeMillis();firstX=x;firstY=y;h.removeCallbacks(expireTap);h.postDelayed(expireTap,Config.n(this,"double_ms",300));}}
  void appearance(int width,int alpha){if(pill==null)return;drawWidth=width;drawAlpha=alpha;lp.width=width+padX()*2;lp.height=baseHeight+padY()+bottomPad();pill.invalidate();try{wm.updateViewLayout(pill,lp);}catch(RuntimeException ex){Config.log(this,"Layout: "+ex);}}
  void wake(){h.removeCallbacks(idle);appearance(baseWidth,Config.n(this,"opacity",85));h.postDelayed(idle,Config.n(this,"delay",2500));}
  void rest(){if(down)return;int width=Config.b(this,"shrink",false)?Math.max(1,baseWidth*Config.n(this,"idle_length",65)/100):baseWidth;int alpha=Config.b(this,"fade",false)?Config.n(this,"fade_level",40):Config.n(this,"opacity",85);appearance(width,alpha);}
@@ -26,21 +26,25 @@ public class BarService extends Service {
  case MotionEvent.ACTION_UP:h.removeCallbacks(hold);if(down&&!held){if(!moved&&Math.hypot(e.getRawX()-x,e.getRawY()-y)<=Config.dp(this,Config.n(this,"hold_slop",16))){if(SystemClock.uptimeMillis()-pressStart>=Config.n(this,"hold_ms",450)){cancelTap();fire("hold");}else tap();}else cancelTap();}down=false;wake();return true;
  case MotionEvent.ACTION_POINTER_DOWN:moved=true;cancelTap();h.removeCallbacks(hold);return true;
  case MotionEvent.ACTION_CANCEL:cancelTap();down=false;h.removeCallbacks(hold);wake();return true;default:return true;}}
+ AlertDialog selector;
+ void choose(){if(selector!=null&&selector.isShowing())return;try{String[] labels={"Circle to Search","Gemini • trợ lý","ChatGPT • trợ lý","Claude • trợ lý","Trợ lý mặc định","Cài đặt trợ lý mặc định"};String[] actions={"circle","gemini","chatgpt","claude","assistant","settings"};selector=new AlertDialog.Builder(new ContextThemeWrapper(this,android.R.style.Theme_Material_Dialog_Alert)).setTitle("Chọn trợ lý AI").setItems(labels,(d,i)->{d.dismiss();h.postDelayed(()->{if(actions[i].equals("settings"))Actions.launch(this,new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS));else invoke(actions[i],"");},80);}).setNegativeButton("Đóng",null).create();selector.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);selector.show();}catch(RuntimeException e){Config.log(this,"AI selector: "+e);}}
  void fire(String gesture){
  if(!gesture.equals("hold")&&!gesture.equals("double"))return;
- String a=Config.s(this,gesture,"circle");if(a.equals("none")||pill==null)return;
+ String a=Config.s(this,gesture,gesture.equals("double")?"selector":"circle");if(a.equals("none")||pill==null)return;
  long now=SystemClock.uptimeMillis();if(launching||now-last<80)return;last=now;
  if(Config.b(this,"haptics",true))pill.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
- String pkg=Config.s(this,gesture+"_pkg","");
- if(!a.equals("circle")){try{Actions.run(this,a,pkg);}catch(RuntimeException e){Config.log(this,"Action: "+e);}return;}
+ String pkg=Config.s(this,gesture+"_pkg","");if(a.equals("selector")){choose();return;}invoke(a,pkg);
+ }
+ void invoke(String a,String pkg){if(pill==null||launching)return;long now=SystemClock.uptimeMillis();
+ if(!a.equals("circle")&&!a.equals("gemini")&&!a.equals("chatgpt")&&!a.equals("claude")&&!a.equals("assistant")){try{Actions.run(this,a,pkg);}catch(RuntimeException e){Config.log(this,"Action: "+e);}return;}
  launching=true;hiddenUntil=now+1500;h.removeCallbacks(restore);h.removeCallbacks(launchTimeout);pill.setVisibility(View.INVISIBLE);visible=false;
  final int token=++generation;
  h.postDelayed(launchTimeout,1500);
- h.postDelayed(()->{if(token!=generation||pill==null)return;try{worker.execute(()->{boolean ok=false;try{ok=Actions.circle(this);}catch(Throwable e){Config.log(this,"Circle: "+e);}final boolean success=ok;h.post(()->{if(token!=generation||pill==null)return;h.removeCallbacks(launchTimeout);launching=false;hiddenUntil=SystemClock.uptimeMillis()+Config.n(this,"restore_ms",120);h.removeCallbacks(restore);h.postDelayed(restore,Math.max(0,hiddenUntil-SystemClock.uptimeMillis()));if(!success)android.widget.Toast.makeText(this,"Circle to Search bị hệ thống từ chối. Xem nhật ký.",android.widget.Toast.LENGTH_LONG).show();});});}catch(RuntimeException e){Config.log(this,"Circle worker: "+e);launching=false;hiddenUntil=0;visibility();}},32);
+ h.postDelayed(()->{if(token!=generation||pill==null)return;try{worker.execute(()->{boolean ok=false;try{ok=a.equals("circle")?Actions.circle(this):Actions.assist(this,a);}catch(Throwable e){Config.log(this,"Circle: "+e);}final boolean success=ok;h.post(()->{if(token!=generation||pill==null)return;h.removeCallbacks(launchTimeout);launching=false;hiddenUntil=SystemClock.uptimeMillis()+Config.n(this,"restore_ms",120);h.removeCallbacks(restore);h.postDelayed(restore,Math.max(0,hiddenUntil-SystemClock.uptimeMillis()));if(!success)android.widget.Toast.makeText(this,"Không gọi được trợ lý. Kiểm tra trợ lý mặc định hoặc nhật ký.",android.widget.Toast.LENGTH_LONG).show();});});}catch(RuntimeException e){Config.log(this,"Circle worker: "+e);launching=false;hiddenUntil=0;visibility();}},32);
  }
  void visibility(){if(pill==null)return;boolean show=SystemClock.uptimeMillis()>=hiddenUntil&&!(land()&&Config.b(this,"hide_land",false));if(show&&Config.b(this,"hide_apps",false)){try{UsageStatsManager m=getSystemService(UsageStatsManager.class);long now=System.currentTimeMillis();UsageEvents es=m.queryEvents(now-10000,now);UsageEvents.Event e=new UsageEvents.Event();while(es.hasNextEvent()){es.getNextEvent(e);if(e.getEventType()==UsageEvents.Event.ACTIVITY_RESUMED)foregroundPkg=e.getPackageName();}show=!Config.p(this).getStringSet("hidden",java.util.Collections.emptySet()).contains(foregroundPkg);}catch(RuntimeException ignored){}}if(!show){if(visible){cancelTap();pill.setVisibility(View.INVISIBLE);visible=false;}}else if(!visible||pill.getVisibility()!=View.VISIBLE){pill.setVisibility(View.VISIBLE);pill.invalidate();visible=true;}}
  String foregroundPkg="";
- void remove(){generation++;launching=false;h.removeCallbacks(launchTimeout);h.removeCallbacks(restore);hiddenUntil=0;cancelTap();h.removeCallbacks(hold);h.removeCallbacks(idle);down=false;if(pill!=null){try{wm.removeViewImmediate(pill);}catch(RuntimeException ignored){}pill=null;}}
+ void remove(){if(selector!=null){selector.dismiss();selector=null;}generation++;launching=false;h.removeCallbacks(launchTimeout);h.removeCallbacks(restore);hiddenUntil=0;cancelTap();h.removeCallbacks(hold);h.removeCallbacks(idle);down=false;if(pill!=null){try{wm.removeViewImmediate(pill);}catch(RuntimeException ignored){}pill=null;}}
  public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);try{build();}catch(RuntimeException e){Config.log(this,"Config: "+e);}}
  public void onDestroy(){h.removeCallbacksAndMessages(null);remove();worker.shutdownNow();super.onDestroy();}
 }
