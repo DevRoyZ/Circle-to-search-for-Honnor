@@ -28,13 +28,13 @@ public class BarService extends Service {
  case MotionEvent.ACTION_CANCEL:cancelTap();down=false;h.removeCallbacks(hold);wake();return true;default:return true;}}
  void fire(String gesture){
  if(!gesture.equals("hold")&&!gesture.equals("double"))return;
- String a=gesture.equals("double")?"circle":"gemini";if(a.equals("none")||pill==null)return;
+ String a=Config.s(this,"v2_"+gesture,gesture.equals("double")?"circle":"gemini");if(a.equals("none")||pill==null)return;
  long now=SystemClock.uptimeMillis();if(launching||now-last<80)return;last=now;
  if(Config.b(this,"haptics",true)){int strength=Config.n(this,gesture+"_vibration",40);if(strength>0){try{Vibrator v=getSystemService(Vibrator.class);if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createOneShot(gesture.equals("hold")?25:18,Math.max(1,Math.min(255,strength*255/100))));}catch(RuntimeException e){pill.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);}}}
- animationStart=SystemClock.uptimeMillis();animationAction=a;invoke(a,"");
+ animationStart=SystemClock.uptimeMillis();animationAction=a;if(pill!=null)pill.invalidate();invoke(a,Config.s(this,"v2_"+gesture+"_pkg",""));
  }
  void invoke(String a,String pkg){if(pill==null||launching)return;long now=SystemClock.uptimeMillis();
- if(!a.equals("circle")&&!a.equals("gemini")){try{Actions.run(this,a,pkg);}catch(RuntimeException e){Config.log(this,"Action: "+e);}return;}
+ if(!a.equals("circle")&&!a.equals("gemini")&&!a.equals("assistant")){try{Actions.run(this,a,pkg);}catch(RuntimeException e){Config.log(this,"Action: "+e);}return;}
  launching=true;recoveryUntil=now+5000;hiddenUntil=now+1500;h.removeCallbacks(restore);h.removeCallbacks(launchTimeout);pill.setVisibility(View.INVISIBLE);visible=false;
  final int token=++generation;
  h.postDelayed(launchTimeout,1500);
