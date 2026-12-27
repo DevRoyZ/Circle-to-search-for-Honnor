@@ -11,12 +11,13 @@ final class Actions {
  for(String key:new String[]{"voice_interaction_service","assistant"}){try{String s=android.provider.Settings.Secure.getString(c.getContentResolver(),key);if(s!=null&&!s.isEmpty()){ComponentName cn=ComponentName.unflattenFromString(s);if(cn!=null)return cn.getPackageName();}}catch(RuntimeException ignored){}}
  return "";
  }
+ static String activeLabel(Context c){String p=active(c);if(p.isEmpty())return "Chưa xác định";if(p.equals("com.google.android.googlequicksearchbox"))return "Google / Gemini";if(p.equals("com.openai.chatgpt"))return "ChatGPT";if(p.equals("com.anthropic.claude"))return "Claude";return p;}
  static String target(String a){switch(a){case "gemini":return "com.google.android.googlequicksearchbox";case "chatgpt":return "com.openai.chatgpt";case "claude":return "com.anthropic.claude";default:return "";}}
  static boolean assist(Context c,String a){
  String p=target(a),current=active(c);Config.log(c,"Assistant "+a+" active="+current);
  if(p.isEmpty()||p.equals(current)){
- if(session(c))return true;
  if(a.equals("chatgpt")&&p.equals(current)&&circle(c))return true;
+ if(session(c))return true;
  }
  Intent i=new Intent(Intent.ACTION_ASSIST);if(!p.isEmpty())i.setPackage(p);
  return launch(c,i);
