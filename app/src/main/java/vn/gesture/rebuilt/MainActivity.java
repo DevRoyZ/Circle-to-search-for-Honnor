@@ -1,5 +1,5 @@
 package vn.gesture.rebuilt;
-import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.Color;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.widget.*;import java.util.*;
+import android.app.*;import android.content.*;import android.content.pm.*;import android.graphics.Color;import android.net.Uri;import android.os.*;import android.provider.Settings;import android.widget.*;import android.view.View;import java.util.*;
 public class MainActivity extends Activity {
  LinearLayout root; boolean refreshing;
  protected void onCreate(Bundle b){super.onCreate(b);render();}
